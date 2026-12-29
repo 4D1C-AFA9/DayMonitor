@@ -1,0 +1,65 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - "DayMonitor/**"
+      - "DayMonitor.xcodeproj/**"
+      - ".github/workflows/build-ipa.yml"
+
+jobs:
+  build:
+    # GitHub 的 macOS runner 容量紧张：排队满 15 分钟会被自动取消。
+    # 同时向 4 个公开仓库免费的标准 macOS runner 池排队，谁先拿到机器谁构建。
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-15, macos-26-intel, macos-15-intel]
+    continue-on-error: true
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Archive (unsigned)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project DayMonitor.xcodeproj \
+            -scheme DayMonitor \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/DayMonitor.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/DayMonitor.xcarchive/Products/Applications/DayMonitor.app"
+          if [ ! -d "$APP" ]; then
+            echo "找不到归档产物: $APP"
+            find "$RUNNER_TEMP/DayMonitor.xcarchive" -maxdepth 4 -type d
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ipa"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "$RUNNER_TEMP/DayMonitor-unsigned.ipa" Payload
+          ls -lh "$RUNNER_TEMP/DayMonitor-unsigned.ipa"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: DayMonitor-unsigned-ipa-${{ matrix.runner }}
+          path: ${{ runner.temp }}/DayMonitor-unsigned.ipa
+          if-no-files-found: error
