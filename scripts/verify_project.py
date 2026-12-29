@@ -40,7 +40,7 @@ def main():
     check(bool(pbx), "project.pbxproj 存在且非空")
     check(pbx.count("{") == pbx.count("}"), "pbxproj 花括号平衡")
     check("{{" not in pbx and "}}" not in pbx, "pbxproj 无残留占位符")
-    check("INFOPLIST_FILE = Info.plist;" in pbx, "pbxproj 指向 Info.plist")
+    check("INFOPLIST_FILE = DayMonitor/Info.plist;" in pbx, "pbxproj 指向 DayMonitor/Info.plist")
     check("GENERATE_INFOPLIST_FILE" not in pbx, "未使用自动生成的 Info.plist")
 
     ids = set(re.findall(r"\b[0-9A-F]{24}\b", pbx))
