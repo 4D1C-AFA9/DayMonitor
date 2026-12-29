@@ -312,7 +312,7 @@ final class MetricsCollector {
             snapshot.downRate = Double(received) / elapsed
             snapshot.upRate = Double(sent) / elapsed
         }
-        previousNetwork = (network: network, date: now)
+        previousNetwork = (bytes: network, date: now)
 
         return snapshot
     }
